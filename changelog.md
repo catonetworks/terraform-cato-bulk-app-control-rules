@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4 (2026-12-01)
+
+### Fixes
+- Map `policy_data_control_enabled` (bool) to the provider's `data_control_enabled`
+  `"ENABLED"`/`"DISABLED"` enum. Provider `>= 2.0.1` rejects a bool, which broke
+  `plan`/`apply` whenever `policy_enabled` was set.
+
 ## 0.0.3 (2026-12-01)
 
 ### Fixes

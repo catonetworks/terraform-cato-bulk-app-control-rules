@@ -309,9 +309,10 @@ resource "terraform_data" "guard_empty_policy" {
 # provider requires data_control_enabled alongside enabled, so the optional
 # policy_data_control_enabled variable (default false) supplies it.
 resource "cato_application_control_policy" "policy" {
-  count                = var.policy_enabled == null ? 0 : 1
-  enabled              = var.policy_enabled
-  data_control_enabled = var.policy_data_control_enabled
+  count   = var.policy_enabled == null ? 0 : 1
+  enabled = var.policy_enabled
+  # provider >= 2.0.1 requires the "ENABLED"/"DISABLED" enum here; the input is a bool.
+  data_control_enabled = var.policy_data_control_enabled ? "ENABLED" : "DISABLED"
 }
 
 resource "cato_application_control_section" "sections" {
