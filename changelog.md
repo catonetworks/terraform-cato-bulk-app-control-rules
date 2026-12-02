@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.3 (2026-12-01)
+
+### Fixes
+- Align the bulk move resource with the published Cato provider: renamed
+  `cato_bulk_apc_move_rule` to `cato_bulk_app_control_move_rule` — the type
+  registered by provider `>= 2.0.1`. The abbreviated name was never published,
+  so `terraform plan` failed with "provider does not support resource type".
+- Require the Cato provider `>= 2.0.1` (was `>= 2.0.0`; the renamed resources
+  are not registered in 2.0.0).
+
 ## 0.0.2 (2026-11-24)
 
 ### Changes

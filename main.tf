@@ -9,7 +9,7 @@
 #   rules_in_sections[]  ordering rows
 #
 # Flat policy: no sub-policies. cato_application_control_rule publishes per
-# mutation; cato_bulk_apc_move_rule applies ordering and republishes.
+# mutation; cato_bulk_app_control_move_rule applies ordering and republishes.
 #
 # Known terraform-surface limitations (fields present in exports but not
 # manageable): applicationActivity rows keep only the activity ref (field/
@@ -348,7 +348,7 @@ resource "cato_application_control_rule" "rules" {
   )
 
   # `at` is a create-time positioning directive; actual ordering is owned by
-  # cato_bulk_apc_move_rule. On brownfield import the provider hydrates `at` as
+  # cato_bulk_app_control_move_rule. On brownfield import the provider hydrates `at` as
   # LAST_IN_POLICY (it can't recover the original directive), so a rule placed in
   # a named section (LAST_IN_SECTION) shows a phantom diff on every import.
   # Ignore post-create `at` changes -- ordering is reconciled by the move resource.
@@ -358,7 +358,7 @@ resource "cato_application_control_rule" "rules" {
 }
 
 # Ordering + republish on changes.
-resource "cato_bulk_apc_move_rule" "all_apc_rules" {
+resource "cato_bulk_app_control_move_rule" "all_apc_rules" {
   depends_on = [cato_application_control_section.sections, cato_application_control_rule.rules]
 
   section_data = local.move_section_data

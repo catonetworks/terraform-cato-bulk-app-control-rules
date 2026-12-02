@@ -8,7 +8,7 @@
 Bulk-manages the Cato **Application Control (CASB — applicationControl)**
 policy from a single JSON export: sections and rules (flat policy — no
 sub-policies exist for this type), with ordering and publishing via
-`cato_bulk_apc_move_rule`.
+`cato_bulk_app_control_move_rule`.
 
 ## Usage
 
@@ -59,10 +59,10 @@ on FILE, `dlpProfile{contentProfile[], edmProfile[]}` on DATA.
 |---|---|---|
 | `cato_application_control_section.sections` | `section_name` | created `LAST_IN_POLICY`; ordered by the move resource |
 | `cato_application_control_rule.rules` | rule name | placement: managed section → `LAST_IN_SECTION`; sectionless → `LAST_IN_POLICY` |
-| `cato_bulk_apc_move_rule.all_apc_rules` | — | orders sections (`section_index`) and rules (`index_in_section`) and **publishes** |
+| `cato_bulk_app_control_move_rule.all_apc_rules` | — | orders sections (`section_index`) and rules (`index_in_section`) and **publishes** |
 
 **Publishing:** the rule/section resources save to the draft policy only —
-`cato_bulk_apc_move_rule` is the Application Control stack's single publisher.
+`cato_bulk_app_control_move_rule` is the Application Control stack's single publisher.
 Without it, applies never go live.
 
 #### Selection fidelity (provider ≥ 1.5.0-prerelease.3)
@@ -87,7 +87,7 @@ Without it, applies never go live.
 `rules_in_sections[]` drives actual policy ordering, not the position of
 entries in `sections[]`/`rules[]`. Each row's `section_index` (via the
 section it names) and `index_in_section` are fed to
-`cato_bulk_apc_move_rule.all_apc_rules`, which orders both sections and
+`cato_bulk_app_control_move_rule.all_apc_rules`, which orders both sections and
 rules and publishes the result. Rows with `section_name: ""` (rules at the
 policy root with no managed section to order within) are excluded from the
 move resource — their order is creation order, and they're surfaced via the
@@ -168,7 +168,7 @@ import {
   id       = each.value.id
 }
 
-# cato_bulk_apc_move_rule.all_apc_rules is plan-time ordering orchestration
+# cato_bulk_app_control_move_rule.all_apc_rules is plan-time ordering orchestration
 # AND the stack's publisher (see "Publishing" above) — it has no live
 # object of its own, so it is never imported; it's created (and publishes)
 # on the first apply after the resources above are adopted. This module has
@@ -184,7 +184,7 @@ terraform plan
 ```
 
 Expect `N to import, 0 to add, 0 to change, 0 to destroy` (plus
-`cato_bulk_apc_move_rule` showing as `1 to add`, since it's never imported —
+`cato_bulk_app_control_move_rule` showing as `1 to add`, since it's never imported —
 see note above). Any non-zero "to change" means the JSON export is stale
 relative to the live policy — **re-export**
 (`catocli export apc_rules`) and regenerate the locals above, rather than
@@ -212,7 +212,7 @@ preview before the import happens.
 ```bash
 catocli import apc_rules_to_tf config_data/all_apc_rules_and_sections.json \
   --module-name module.apc_rules --auto-approve
-terraform plan   # expect: only cato_bulk_apc_move_rule to add
+terraform plan   # expect: only cato_bulk_app_control_move_rule to add
 ```
 
 </details>
@@ -280,7 +280,7 @@ output "deployment_info" {
 
 # Rows the move resource couldn't order (section_name "")
 output "unordered_rules_report" {
-  description = "Ordering rows excluded from cato_bulk_apc_move_rule; order is creation order"
+  description = "Ordering rows excluded from cato_bulk_app_control_move_rule; order is creation order"
   value       = module.apc_rules.unordered_rules
 }
 ```
@@ -328,7 +328,7 @@ No modules.
 |------|------|
 | [cato_application_control_rule.rules](https://registry.terraform.io/providers/catonetworks/cato/latest/docs/resources/application_control_rule) | resource |
 | [cato_application_control_section.sections](https://registry.terraform.io/providers/catonetworks/cato/latest/docs/resources/application_control_section) | resource |
-| [cato_bulk_apc_move_rule.all_apc_rules](https://registry.terraform.io/providers/catonetworks/cato/latest/docs/resources/bulk_apc_move_rule) | resource |
+| [cato_bulk_app_control_move_rule.all_apc_rules](https://registry.terraform.io/providers/catonetworks/cato/latest/docs/resources/bulk_apc_move_rule) | resource |
 | [terraform_data.guard_empty_policy](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 
 ## Inputs
