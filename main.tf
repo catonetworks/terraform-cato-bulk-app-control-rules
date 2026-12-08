@@ -329,10 +329,14 @@ resource "cato_application_control_rule" "rules" {
   depends_on = [cato_application_control_section.sections]
   for_each   = local.deployable_rules_by_name
 
-  at = contains(keys(local.sections_data), each.value.rule.section.name) ? {
-    position = "LAST_IN_SECTION"
-    ref      = cato_application_control_section.sections[each.value.rule.section.name].id
-    } : {
+  # Create every rule at LAST_IN_POLICY and let cato_bulk_app_control_move_rule own
+  # all section placement/ordering. Embedding a section id in the per-rule `at`
+  # (LAST_IN_SECTION + ref) is a trap: the provider's Update unconditionally issues
+  # a MoveRule using that ref, so a content-only change to a rule whose frozen ref
+  # no longer resolves on the target fails with "ruleSectionNotExist". LAST_IN_POLICY
+  # carries no section id, matches how the provider hydrates `at` on read (so no
+  # phantom diff), and defers sectioning to the move resource.
+  at = {
     position = "LAST_IN_POLICY"
   }
 
@@ -348,14 +352,6 @@ resource "cato_application_control_rule" "rules" {
     each.value.rule.ruleType == "FILE" ? { file_rule = local.typed_rule_bodies[each.key] } : {}
   )
 
-  # `at` is a create-time positioning directive; actual ordering is owned by
-  # cato_bulk_app_control_move_rule. On brownfield import the provider hydrates `at` as
-  # LAST_IN_POLICY (it can't recover the original directive), so a rule placed in
-  # a named section (LAST_IN_SECTION) shows a phantom diff on every import.
-  # Ignore post-create `at` changes -- ordering is reconciled by the move resource.
-  lifecycle {
-    ignore_changes = [at]
-  }
 }
 
 # Ordering + republish on changes.

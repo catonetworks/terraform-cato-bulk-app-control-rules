@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.5 (2026-12-07)
+
+### Fixes
+- Create every rule at `LAST_IN_POLICY` and let `cato_bulk_app_control_move_rule` own
+  all section placement/ordering. Embedding a section id in the per-rule `at`
+  (`LAST_IN_SECTION` + ref) made the provider's Update unconditionally issue a MoveRule
+  with that frozen ref, so a content-only change to a rule whose ref no longer resolves
+  on the target failed with `ruleSectionNotExist`. `LAST_IN_POLICY` also matches how the
+  provider hydrates `at` on read, so the `lifecycle { ignore_changes = [at] }` workaround
+  is removed.
+
 ## 0.0.4 (2026-12-01)
 
 ### Fixes
