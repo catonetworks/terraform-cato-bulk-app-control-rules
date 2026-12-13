@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.6 (2026-12-13)
+
+### Fixes
+- Handle the "Any application" empty-selector placeholder. An exported application rule can
+  carry `application.application = {name: ""}` (empty name, no id), which the provider rejected
+  with `'name' must not be empty string in the config rule.application_rule.application.application`.
+  The application block is now built once (`local.rule_application`) and only includes single-object
+  refs that have a non-empty name or an id; empty placeholders are dropped. A rule with no
+  application selector is still deployable when it selects by `applicationActivity` or non-trivial
+  `applicationCriteria` (e.g. an "Any application + Any Granular Activity" rule), instead of being
+  skipped.
+
 ## 0.0.5 (2026-12-07)
 
 ### Fixes
