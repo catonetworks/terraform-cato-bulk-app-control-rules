@@ -65,6 +65,24 @@ locals {
     }[rw.rule.ruleType], null)
   }
 
+  # Application selector block, built ONCE per rule and reused by both the
+  # deployability check and the rule body. A single-object ref (application /
+  # customApp / *Category) counts only when it carries a non-empty name OR an
+  # id: the API exports an empty placeholder (e.g. {"name": ""}) for an "Any
+  # application" rule whose real selector is the activity/criteria below, and
+  # emitting that empty ref makes the provider reject the rule with
+  # "'name' must not be empty string". Name-first, id-fallback as elsewhere.
+  rule_application = {
+    for name, v in local.active_variant : name => merge(
+      (try(v.application.application.name, "") != "" || try(v.application.application.id, null) != null) ? { application = [try(v.application.application.name, "") != "" ? { name = v.application.application.name } : { id = v.application.application.id }] } : {},
+      (try(v.application.customApp.name, "") != "" || try(v.application.customApp.id, null) != null) ? { custom_app = [try(v.application.customApp.name, "") != "" ? { name = v.application.customApp.name } : { id = v.application.customApp.id }] } : {},
+      (try(v.application.appCategory.name, "") != "" || try(v.application.appCategory.id, null) != null) ? { app_category = [try(v.application.appCategory.name, "") != "" ? { name = v.application.appCategory.name } : { id = v.application.appCategory.id }] } : {},
+      (try(v.application.customCategory.name, "") != "" || try(v.application.customCategory.id, null) != null) ? { custom_category = [try(v.application.customCategory.name, "") != "" ? { name = v.application.customCategory.name } : { id = v.application.customCategory.id }] } : {},
+      (try(v.application.sanctionedAppsCategory.name, "") != "" || try(v.application.sanctionedAppsCategory.id, null) != null) ? { sanctioned_apps_category = [try(v.application.sanctionedAppsCategory.name, "") != "" ? { name = v.application.sanctionedAppsCategory.name } : { id = v.application.sanctionedAppsCategory.id }] } : {},
+      length(try(v.application.applicationType, [])) > 0 ? { application_type = v.application.applicationType } : {}
+    )
+  }
+
   # ─── unrepresentable-rule detection ──────────────────────────────────────
   # The addRule API requires the application input to select EXACTLY ONE of
   # application/customApp/appCategory/customCategory/sanctionedAppsCategory/
@@ -73,14 +91,13 @@ locals {
   # applicationType + rule-level applicationCriteria are full provider surfaces
   # as of 1.5.0-prerelease.3, so type/criteria-selected rules now deploy.
   rule_app_named = {
-    for name, v in local.active_variant : name => (
-      try(v.application.application, null) != null ||
-      try(v.application.customApp, null) != null ||
-      try(v.application.appCategory, null) != null ||
-      try(v.application.customCategory, null) != null ||
-      try(v.application.sanctionedAppsCategory, null) != null ||
-      length(try(v.application.applicationType, [])) > 0
-    )
+    for name, v in local.active_variant : name => length(local.rule_application[name]) > 0
+  }
+  # A rule with no application selector is still deployable when it selects by
+  # activity (e.g. "Any application" + "Any Granular Activity"); such rules are
+  # faithful and the provider accepts them (application block is optional).
+  rule_has_activity = {
+    for name, v in local.active_variant : name => length(try(v.applicationActivity, [])) > 0
   }
   rule_criteria_trivial = {
     for name, v in local.active_variant : name => (
@@ -97,8 +114,8 @@ locals {
   }
   skipped_rules = {
     for name, v in local.active_variant :
-    name => "no application selector in export (needs one of application/customApp/appCategory/customCategory/sanctionedAppsCategory/applicationType) -- creating it would silently broaden scope"
-    if !local.rule_app_named[name]
+    name => "no selector in export (needs one of application/customApp/appCategory/customCategory/sanctionedAppsCategory/applicationType, an applicationActivity, or non-trivial applicationCriteria) -- creating it would silently broaden scope"
+    if !local.rule_app_named[name] && !local.rule_has_activity[name] && local.rule_criteria_trivial[name]
   }
   deployable_rules_by_name = {
     for name, rw in local.rules_by_name : name => rw
@@ -195,22 +212,10 @@ locals {
         )]
       } : {},
       # application block: API returns SINGLE refs; terraform takes sets.
-      length(merge(
-        try(v.application.application, null) != null ? { application = [for x in [v.application.application] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-        try(v.application.customApp, null) != null ? { custom_app = [for x in [v.application.customApp] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-        try(v.application.appCategory, null) != null ? { app_category = [for x in [v.application.appCategory] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-        try(v.application.customCategory, null) != null ? { custom_category = [for x in [v.application.customCategory] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-        try(v.application.sanctionedAppsCategory, null) != null ? { sanctioned_apps_category = [for x in [v.application.sanctionedAppsCategory] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-        length(try(v.application.applicationType, [])) > 0 ? { application_type = v.application.applicationType } : {}
-        )) > 0 ? {
-        application = merge(
-          try(v.application.application, null) != null ? { application = [for x in [v.application.application] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-          try(v.application.customApp, null) != null ? { custom_app = [for x in [v.application.customApp] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-          try(v.application.appCategory, null) != null ? { app_category = [for x in [v.application.appCategory] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-          try(v.application.customCategory, null) != null ? { custom_category = [for x in [v.application.customCategory] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-          try(v.application.sanctionedAppsCategory, null) != null ? { sanctioned_apps_category = [for x in [v.application.sanctionedAppsCategory] : can(x.name) ? { name = x.name } : { id = x.id }] } : {},
-          length(try(v.application.applicationType, [])) > 0 ? { application_type = v.application.applicationType } : {}
-        )
+      # Built once in local.rule_application (empty-placeholder refs dropped);
+      # omit the whole block when no real selector is present.
+      length(local.rule_application[name]) > 0 ? {
+        application = local.rule_application[name]
       } : {},
       try(length(v.applicationActivity), 0) > 0 ? {
         # Activities are the one EXCEPTION to the name-first convention: their
